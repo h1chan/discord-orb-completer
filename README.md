@@ -1,18 +1,18 @@
 # Discord Orb Completer
 
-Скрипт сам собирает Vencord с плагином `QuestAutocompleter` и устанавливает его в Discord.
+Setup script that builds Vencord with the `QuestAutocompleter` plugin and installs it into Discord.
 
-## Что в папке
+## Project layout
 
-- `QuestAutocompleter/` — исходники плагина (`index.tsx`, `native.ts`).
-- `scripts/install.sh` — установка на Linux.
-- `scripts/install.ps1` — установка на Windows (PowerShell).
-- `scripts/install.cmd` — запуск `install.ps1` двойным кликом.
-- `scripts/setup.mjs` — общая логика: скачивает Vencord, собирает, настраивает клиент.
-- `vencord/dist/` — готовый собранный Vencord (появляется после запуска скрипта).
+- `QuestAutocompleter/` — plugin source (`index.tsx`, `native.ts`).
+- `scripts/install.sh` — install on Linux.
+- `scripts/install.ps1` — install on Windows (PowerShell).
+- `scripts/install.cmd` — double-click launcher for `install.ps1`.
+- `scripts/setup.mjs` — shared logic: downloads and builds Vencord and configures the client.
+- `vencord/dist/` — prebuilt Vencord bundle (rebuilt by the script when needed).
 - `LICENSE` — GPL-3.0.
 
-Скрипт держит Node.js/pnpm и временные файлы сборки в кэше вне проекта (`~/.cache/discord-orb-completer` или `%LOCALAPPDATA%\discord-orb-completer`), в папке остаётся только готовый `vencord/dist`.
+The script keeps Node.js/pnpm and temporary build files in a cache outside the project (`~/.cache/discord-orb-completer` or `%LOCALAPPDATA%\discord-orb-completer`), so only the final `vencord/dist` stays in the project folder.
 
 ## Linux
 
@@ -20,52 +20,52 @@
 bash scripts/install.sh
 ```
 
-- Если установлен **Vesktop**, скрипт прописывает ему `vencordDir` и включает плагин в настройках. Перед запуском Vesktop должен быть закрыт (иначе скрипт попросит закрыть и запустить снова).
-- Если установлен **официальный Discord Desktop**, скрипт также патчит его через Vencord Installer и включает плагин.
-- `PLAY_ON_DESKTOP` / `STREAM_ON_DESKTOP` в Vesktop не работают (Discord отвечает `401 / 40001` на heartbeat); для игровых квестов нужен официальный Discord Desktop на Windows или Linux.
+- If **Vesktop** is installed, the script sets its `vencordDir` and enables the plugin in settings. Vesktop must be closed before running the script (otherwise close it and run the script again).
+- If official **Discord Desktop** is installed, the script also patches it using Vencord Installer and enables the plugin.
+- `PLAY_ON_DESKTOP` / `STREAM_ON_DESKTOP` quests do not work in Vesktop (Discord responds `401 / 40001` to the heartbeat); completing game quests requires official Discord Desktop on Windows or Linux.
 
 ## Windows
 
-1. Установи обычный **Discord Desktop** (не Vesktop).
-2. Скопируй папку проекта на Windows.
-3. Запусти `scripts\install.cmd` (или в PowerShell: `powershell -ExecutionPolicy Bypass -File scripts\install.ps1`).
+1. Install regular **Discord Desktop** (not Vesktop).
+2. Copy the project folder to Windows.
+3. Run `scripts\install.cmd` (or in PowerShell: `powershell -ExecutionPolicy Bypass -File scripts\install.ps1`).
 
-Скрипт сам скачает Node.js 22+ и pnpm, если их нет, скачает Vencord, соберёт его с плагином и пропатчит официальный Discord. После этого перезапусти Discord — плагин уже включён.
+The script downloads Node.js 22+ and pnpm if needed, downloads Vencord, builds it with the plugin, and patches official Discord. Restart Discord afterwards — the plugin is already enabled.
 
-Если установлено несколько веток Discord (Stable / PTB / Canary), можно указать нужную:
+If multiple Discord branches are installed (Stable / PTB / Canary), choose the one to patch:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts\install.ps1 --branch stable
 ```
 
-Если официальный Discord установлен в нестандартное место, скрипт его не найдёт (он проверяет стандартные пути `%LOCALAPPDATA%\Discord*`).
+If official Discord is installed in a non-standard location, the script will not find it (it checks the standard `%LOCALAPPDATA%\Discord*` paths).
 
-## Параметры
+## Options
 
-- `--branch auto|stable|ptb|canary` — какую ветку официального Discord патчить (по умолчанию `auto`).
-- `--rebuild` — пересобрать Vencord, даже если сборка актуальна.
-- `--skip-vesktop` — не трогать настройки Vesktop.
-- `--skip-discord` — не устанавливать Vencord в официальный Discord.
+- `--branch auto|stable|ptb|canary` — which official Discord branch to patch (default: `auto`).
+- `--rebuild` — rebuild Vencord even if the existing build is up to date.
+- `--skip-vesktop` — do not modify Vesktop settings.
+- `--skip-discord` — do not install Vencord into official Discord.
 
-## Что изменено относительно upstream
+## Changes from upstream
 
-За основу взят `Seramicx/discord-quest-autocompleter` v1.3.0 (логика восходит к gist `aamiaa`), изменены 4 места:
+Based on `Seramicx/discord-quest-autocompleter` v1.3.0 (logic originates from the `aamiaa` gist), with four changes:
 
-1. `isApp` в Vesktop определяется и по `window.VesktopNative`.
-2. В Vesktop пропускаются `PLAY_ON_DESKTOP`-квесты, чтобы не вешать очередь.
-3. В Vesktop пропускаются `STREAM_ON_DESKTOP`-квесты.
-4. В `native.ts` в запрос `/acf/quest/progress` добавлен `quest_id` — без него achievement-квесты падали с ошибкой `quest_id missing in request body`.
+1. `isApp` in Vesktop is detected via `window.VesktopNative` as well.
+2. In Vesktop, `PLAY_ON_DESKTOP` quests are skipped so they don't stall the queue.
+3. In Vesktop, `STREAM_ON_DESKTOP` quests are skipped.
+4. Added `quest_id` to the `/acf/quest/progress` request body in `native.ts` — without it achievement quests failed with `quest_id missing in request body`.
 
-Сборка Vencord делается с `--disable-updater`, чтобы автообновление Vencord не затёрло кастомный плагин.
+Vencord is built with `--disable-updater` so auto-updates cannot overwrite the custom plugin.
 
-## Награды
+## Rewards
 
-Завершённые квесты ждут получения в разделе Quests. Авто-клейм (`autoClaim`) выключен; для него нужен API-ключ сервиса капчи (NopeCHA / CapSolver / 2Captcha) в настройках плагина.
+Completed quests remain unclaimed in the Quests section. Auto-claim (`autoClaim`) is off; it requires a captcha service API key (NopeCHA / CapSolver / 2Captcha) in the plugin settings.
 
-## Лицензия
+## License
 
-Проект распространяется под **GNU GPL v3.0** — см. [`LICENSE`](LICENSE).
+This project is licensed under **GNU GPL v3.0** — see [`LICENSE`](LICENSE).
 
-Он основан на:
-- [`Seramicx/discord-quest-autocompleter`](https://github.com/Seramicx/discord-quest-autocompleter) (GPL-3.0) — логика плагина `QuestAutocompleter`;
-- [`Vendicated/Vencord`](https://github.com/Vendicated/Vencord) (GPL-3.0, commit `69557744dcd57933f60172bb725d8967eb2b1b9f`) — загрузчик мода и сборка в `vencord/dist`; соответствующие исходники Vencord скачиваются скриптом из официального репозитория.
+It is based on:
+- [`Seramicx/discord-quest-autocompleter`](https://github.com/Seramicx/discord-quest-autocompleter) (GPL-3.0) — `QuestAutocompleter` plugin logic;
+- [`Vendicated/Vencord`](https://github.com/Vendicated/Vencord) (GPL-3.0, commit `69557744dcd57933f60172bb725d8967eb2b1b9f`) — mod loader and the build in `vencord/dist`; the corresponding Vencord sources are downloaded by the script from the official repository.

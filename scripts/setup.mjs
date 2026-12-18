@@ -39,14 +39,14 @@ function fail(msg) {
 }
 
 function printHelp() {
-    console.log(`Использование: node scripts/setup.mjs [опции]
+    console.log(`Usage: node scripts/setup.mjs [options]
 
-Опции:
-  --branch <auto|stable|ptb|canary>  Какую ветку официального Discord патчить (по умолчанию auto)
-  --rebuild                          Пересобрать Vencord, даже если сборка актуальна
-  --skip-vesktop                     Не трогать настройки Vesktop (Linux)
-  --skip-discord                     Не устанавливать Vencord в официальный Discord
-  -h, --help                         Показать эту справку`);
+Options:
+  --branch <auto|stable|ptb|canary>  Which official Discord branch to patch (default: auto)
+  --rebuild                          Rebuild Vencord even if the build is up to date
+  --skip-vesktop                     Do not modify Vesktop settings (Linux)
+  --skip-discord                     Do not install Vencord into official Discord
+  -h, --help                         Show this help`);
 }
 
 function parseArgs() {
@@ -58,7 +58,7 @@ function parseArgs() {
             process.exit(0);
         } else if (arg === "--branch") {
             branch = argv[++i];
-            if (!branch) fail("После --branch нужно указать ветку: auto, stable, ptb или canary");
+            if (!branch) fail("--branch requires a value: auto, stable, ptb, or canary");
         } else if (arg === "--rebuild") {
             rebuild = true;
         } else if (arg === "--skip-vesktop") {
@@ -66,11 +66,11 @@ function parseArgs() {
         } else if (arg === "--skip-discord") {
             skipDiscord = true;
         } else {
-            fail(`Неизвестный аргумент: ${arg} (используй --help)`);
+            fail(`Unknown argument: ${arg} (use --help)`);
         }
     }
     if (!["auto", "stable", "ptb", "canary"].includes(branch)) {
-        fail(`Неверная ветка "${branch}". Допустимо: auto, stable, ptb, canary`);
+        fail(`Invalid branch "${branch}". Allowed: auto, stable, ptb, canary`);
     }
 }
 
@@ -93,20 +93,20 @@ function runInherit(cmd, args, opts = {}) {
         env: envWithNode(opts.env)
     });
     if (res.error) throw res.error;
-    if (res.status !== 0) fail(`${path.basename(cmd)} завершился с кодом ${res.status}`);
+    if (res.status !== 0) fail(`${path.basename(cmd)} exited with code ${res.status}`);
     return res;
 }
 
 async function download(url, dest) {
     if (fs.existsSync(dest) && fs.statSync(dest).size > 0) return;
 
-    log(`Скачивание: ${url}`);
+    log(`Downloading: ${url}`);
     fs.mkdirSync(path.dirname(dest), { recursive: true });
     const res = await fetch(url, {
         redirect: "follow",
         headers: { "User-Agent": "discord-orb-completer-setup" }
     });
-    if (!res.ok || !res.body) fail(`Не удалось скачать ${url}: HTTP ${res.status}`);
+    if (!res.ok || !res.body) fail(`Failed to download ${url}: HTTP ${res.status}`);
 
     const tmp = `${dest}.part`;
     await pipeline(Readable.fromWeb(res.body), fs.createWriteStream(tmp));
@@ -138,7 +138,7 @@ function extractArchive(archive, dest) {
     ]);
 
     const top = fs.readdirSync(tmp, { withFileTypes: true }).find(e => e.isDirectory());
-    if (!top) fail("Архив Vencord пуст");
+    if (!top) fail("Vencord archive is empty");
     fs.rmSync(dest, { recursive: true, force: true });
     fs.mkdirSync(dest, { recursive: true });
     fs.cpSync(path.join(tmp, top.name), dest, { recursive: true });
@@ -164,7 +164,7 @@ function ensurePnpm(version) {
     const existing = candidates.find(p => fs.existsSync(p));
     if (existing) return existing;
 
-    log(`Установка pnpm@${version}...`);
+    log(`Installing pnpm@${version}...`);
     fs.mkdirSync(root, { recursive: true });
     const npmArgs = ["install", "--prefix", root, "--no-audit", "--no-fund", `pnpm@${version}`];
     const npmCli = findNpmCli();
@@ -172,10 +172,10 @@ function ensurePnpm(version) {
         ? spawnSync(process.execPath, [npmCli, ...npmArgs], { stdio: "inherit", env: envWithNode() })
         : spawnSync(IS_WIN ? "npm.cmd" : "npm", npmArgs, { stdio: "inherit", env: envWithNode(), shell: IS_WIN });
     if (res.error) throw res.error;
-    if (res.status !== 0) fail("Не удалось установить pnpm");
+    if (res.status !== 0) fail("Failed to install pnpm");
 
     const installed = candidates.find(p => fs.existsSync(p));
-    if (!installed) fail("pnpm установлен, но файл запуска не найден");
+    if (!installed) fail("pnpm was installed, but its entry point could not be found");
     return installed;
 }
 
@@ -218,7 +218,7 @@ function pluginHash() {
     hash.update(VENCORD_REF);
     for (const name of ["index.tsx", "native.ts"]) {
         const file = path.join(PLUGIN_DIR, name);
-        if (!fs.existsSync(file)) fail(`Не найден файл плагина: ${file}`);
+        if (!fs.existsSync(file)) fail(`Plugin file not found: ${file}`);
         hash.update(`\0${name}\0`);
         hash.update(fs.readFileSync(file));
     }
@@ -238,13 +238,13 @@ function isBuildCurrent(hash) {
 function validateDist(dist) {
     const read = name => fs.readFileSync(path.join(dist, name), "utf8");
     if (!read("renderer.js").includes("Vesktop heartbeats are rejected")) {
-        fail("В сборке нет пропуска игровых квестов для Vesktop");
+        fail("Build is missing the Vesktop game quest skip");
     }
     if (!read("vencordDesktopMain.js").includes("quest_id")) {
-        fail("В сборке нет исправления achievement-квестов (quest_id)");
+        fail("Build is missing the achievement quest fix (quest_id)");
     }
     if (!read("patcher.js").includes("Updater Disabled: true")) {
-        fail("Не удалось отключить автообновление Vencord в сборке");
+        fail("Failed to disable Vencord auto-update in the build");
     }
 }
 
@@ -254,24 +254,24 @@ async function buildVencord(hash) {
     const url = `https://github.com/Vendicated/Vencord/archive/${VENCORD_REF}.${ext}`;
     await download(url, archive);
 
-    log("Распаковка исходников Vencord...");
+    log("Extracting Vencord sources...");
     fs.rmSync(BUILD_DIR, { recursive: true, force: true });
     extractArchive(archive, BUILD_DIR);
 
     const pkg = JSON.parse(fs.readFileSync(path.join(BUILD_DIR, "package.json"), "utf8"));
     const packageManager = String(pkg.packageManager || "pnpm@12.15.0");
-    if (!packageManager.startsWith("pnpm@")) fail(`Неожиданный packageManager: ${packageManager}`);
+    if (!packageManager.startsWith("pnpm@")) fail(`Unexpected packageManager: ${packageManager}`);
     const pnpmEntry = ensurePnpm(packageManager.slice("pnpm@".length));
 
-    log("Копирование плагина QuestAutocompleter...");
+    log("Copying QuestAutocompleter plugin...");
     const userPlugins = path.join(BUILD_DIR, "src", "userplugins");
     fs.mkdirSync(userPlugins, { recursive: true });
     fs.cpSync(PLUGIN_DIR, path.join(userPlugins, "QuestAutocompleter"), { recursive: true });
 
-    log("Установка зависимостей Vencord...");
+    log("Installing Vencord dependencies...");
     runInherit(process.execPath, [pnpmEntry, "install", "--frozen-lockfile"], { cwd: BUILD_DIR });
 
-    log("Сборка Vencord...");
+    log("Building Vencord...");
     runInherit(process.execPath, [pnpmEntry, "build", "--disable-updater"], {
         cwd: BUILD_DIR,
         env: {
@@ -293,7 +293,7 @@ async function buildVencord(hash) {
     fs.rmSync(VENCORD_OUT, { recursive: true, force: true });
     fs.renameSync(staged, VENCORD_OUT);
     fs.rmSync(BUILD_DIR, { recursive: true, force: true });
-    log(`Vencord собран: ${DIST_OUT}`);
+    log(`Vencord built: ${DIST_OUT}`);
 }
 
 function configDir() {
@@ -330,7 +330,7 @@ function configureVesktop() {
     fs.writeFileSync(stateFile, JSON.stringify(state, null, 4));
 
     enablePluginInSettings(settingsFile);
-    log(`Vesktop настроен на ${DIST_OUT}`);
+    log(`Vesktop configured to use ${DIST_OUT}`);
     return true;
 }
 
@@ -414,14 +414,14 @@ async function installOfficialDiscord() {
     enablePluginInSettings(path.join(vencordDataDir, "settings", "settings.json"));
 
     const installer = await ensureInstaller();
-    log(`Патчинг официального Discord (ветка ${branch})...`);
+    log(`Patching official Discord (branch ${branch})...`);
     runInherit(installer, ["--install", "--branch", branch], {
         env: {
             VENCORD_USER_DATA_DIR: vencordDataDir,
             VENCORD_DEV_INSTALL: "1"
         }
     });
-    log("Vencord установлен в официальный Discord");
+    log("Vencord installed into official Discord");
 }
 
 async function main() {
@@ -431,14 +431,14 @@ async function main() {
     if (rebuild || !isBuildCurrent(hash)) {
         await buildVencord(hash);
     } else {
-        log(`Сборка Vencord уже актуальна: ${DIST_OUT}`);
+        log(`Vencord build is already up to date: ${DIST_OUT}`);
     }
 
     let vesktopState = null;
     if (process.platform === "linux" && !skipVesktop) {
         vesktopState = configureVesktop();
         if (vesktopState === "running") {
-            log("Vesktop запущен: закрой его и запусти скрипт ещё раз, чтобы применить настройки");
+            log("Vesktop is running: close it and run the script again to apply settings");
         }
     }
 
@@ -450,31 +450,31 @@ async function main() {
             await installOfficialDiscord();
             discordInjected = true;
         } else if (IS_WIN) {
-            log("Официальный Discord не найден — установи Discord Desktop и запусти скрипт ещё раз");
+            log("Official Discord not found — install Discord Desktop and run the script again");
         } else {
-            log("Официальный Discord не найден — установка в него пропущена");
+            log("Official Discord not found — skipping its installation");
         }
     }
 
     console.log("");
-    log("Итог:");
+    log("Summary:");
     log(`  Vencord: ${DIST_OUT}`);
-    if (vesktopState === true) log("  Vesktop: настроен (плагин включён), перезапусти Vesktop");
-    if (vesktopState === "running") log("  Vesktop: запущен, настройки не применены");
-    if (discordInjected) log("  Официальный Discord: пропатчен (плагин включён), перезапусти Discord");
+    if (vesktopState === true) log("  Vesktop: configured (plugin enabled), restart Vesktop");
+    if (vesktopState === "running") log("  Vesktop: running, settings were not applied");
+    if (discordInjected) log("  Official Discord: patched (plugin enabled), restart Discord");
 
     const applied = discordInjected || vesktopState === true;
     if (!applied) {
         if (vesktopState === "running") {
-            log("Закрой Vesktop и запусти скрипт ещё раз.");
+            log("Close Vesktop and run the script again.");
         } else {
-            log("Vencord собран, но ни Vesktop, ни официальный Discord не настроены. Установи клиент и запусти скрипт снова.");
+            log("Vencord is built, but neither Vesktop nor official Discord was configured. Install a client and run the script again.");
         }
         process.exitCode = 1;
     }
 }
 
 main().catch(err => {
-    console.error(`\n[orb-completer] Ошибка: ${err.message}`);
+    console.error(`\n[orb-completer] Error: ${err.message}`);
     process.exit(1);
 });

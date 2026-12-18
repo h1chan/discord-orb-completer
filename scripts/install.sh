@@ -13,22 +13,22 @@ node_ok() {
 NODE_BIN="$(command -v node || true)"
 if [ -z "$NODE_BIN" ] || ! node_ok "$NODE_BIN"; then
     if ! node_ok "$NODE_DIR/bin/node"; then
-        echo "[orb-completer] Node.js 22+ не найден, скачиваю portable Node.js..."
+        echo "[orb-completer] Node.js 22+ not found, downloading portable Node.js..."
         case "$(uname -s)" in
             Linux) node_os="linux" ;;
             Darwin) node_os="darwin" ;;
-            *) echo "[orb-completer] Ошибка: неподдерживаемая ОС $(uname -s)" >&2; exit 1 ;;
+            *) echo "[orb-completer] Error: unsupported OS $(uname -s)" >&2; exit 1 ;;
         esac
         case "$(uname -m)" in
             x86_64|amd64) node_arch="x64" ;;
             arm64|aarch64) node_arch="arm64" ;;
-            *) echo "[orb-completer] Ошибка: неподдерживаемая архитектура $(uname -m)" >&2; exit 1 ;;
+            *) echo "[orb-completer] Error: unsupported architecture $(uname -m)" >&2; exit 1 ;;
         esac
 
         index_json="$(curl -fsSL https://nodejs.org/dist/index.json)"
         node_ver="$(printf '%s' "$index_json" | tr '}' '\n' | awk -F'"' '/"lts":"[A-Za-z]/ { for (i = 1; i <= NF; i++) if ($i == "version" && v == "") v = $(i + 2) } END { if (v != "") print v }')"
         if [ -z "$node_ver" ]; then
-            echo "[orb-completer] Ошибка: не удалось определить версию Node.js LTS" >&2
+            echo "[orb-completer] Error: could not determine Node.js LTS version" >&2
             exit 1
         fi
 
